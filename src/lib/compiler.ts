@@ -3,6 +3,7 @@
 // alla prima compilazione e poi restano nella cache del browser.
 import { SiglumCompiler, resolveRuntime } from '@siglum/engine'
 import workerUrl from '@siglum/engine/worker?url'
+import { hasDocumentClass } from './texclass'
 
 export interface LatexError {
   /** Riga nel sorgente indicato da `where`; null se TeX non l'ha indicata. */
@@ -154,8 +155,7 @@ const HEAD = ['\\documentclass[11pt,a4paper]{article}', '\\usepackage[T1]{fonten
 export const headFor = (preamble: string): string[] =>
   /^[^%\n]*\\usepackage\s*(\[[^\]]*\])?\s*\{[^}]*\bgeometry\b[^}]*\}/m.test(preamble) ? HEAD.filter((l) => !l.includes('{geometry}')) : HEAD
 
-/** True se il testo imposta una propria classe di documento (\documentclass non commentato). */
-export const hasDocumentClass = (text: string) => /^[^%\n]*\\documentclass/m.test(text)
+export { hasDocumentClass }
 
 const FONT_NAMES = /\b(lmodern|cm-super|libertine|libertinus|mathpazo|palatino|newtxtext|newtxmath|newpxtext|newpxmath|times|mathptmx|helvet|charter|bookman|kpfonts|fourier|stix2?|tgtermes|tgpagella|tgheros|fontspec|inconsolata|sourcecodepro|beramono|roboto|lato)\b/
 
@@ -184,7 +184,7 @@ export interface BuiltSource {
  */
 export function buildSource(content: string, preamble: string, kind: 'doc' | 'preamble', offset?: { chapter: number; section: number }): BuiltSource {
   // Un .tex importato già completo si compila così com'è
-  if (kind === 'doc' && /^[^%\n]*\\documentclass/m.test(content)) {
+  if (kind === 'doc' && hasDocumentClass(content)) {
     // Nel browser mancano i font bitmap di Computer Modern (es. «Font tcrm1000 not found» con textcomp):
     // senza pacchetti di font si aggiunge lmodern sulla stessa riga di \begin{document}, così le righe non si spostano
     const source = hasFontPackage(content) ? content : content.replace(/^([^%\n]*)\\begin\{document\}/m, '$1\\usepackage{lmodern}\\begin{document}')

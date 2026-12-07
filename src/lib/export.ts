@@ -1,3 +1,4 @@
+import { hasDocumentClass } from './texclass'
 import JSZip from 'jszip'
 import type { Course, Doc } from './api'
 import { headFor } from './compiler'
@@ -32,7 +33,7 @@ export function escapeLatex(text: string): string {
     .replace(/\^/g, '\\textasciicircum{}')
 }
 
-export const isStandalone = (content: string) => /^[^%\n]*\\documentclass/m.test(content)
+export const isStandalone = (content: string) => hasDocumentClass(content)
 
 /** Il documento comincia già con un suo titolo (\chapter o \section): non serve introdurlo con una «parte». */
 export function startsWithHeading(content: string): boolean {
@@ -91,7 +92,7 @@ export async function downloadCourseZip(course: Course, docs: Doc[], images: { n
   const usesGraphics = images.length > 0 || docs.some((d) => /\\includegraphics/.test(d.content))
   const graphicx = usesGraphics && !/graphicx/.test(preamble?.content ?? '')
   // Se il preambolo ha una sua \documentclass, main.tex non ne aggiunge un'altra
-  const ownClass = /^[^%\n]*\\documentclass/m.test(preamble?.content ?? '')
+  const ownClass = hasDocumentClass(preamble?.content ?? '')
 
   const subtitle = [course.code, `A.A. ${course.academic_year}`, course.teacher].filter(Boolean).join(' · ')
   const main = [

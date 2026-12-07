@@ -1,3 +1,4 @@
+import { hasDocumentClass } from './texclass'
 import type { Course, Doc } from './api'
 import { fontFix, headFor } from './compiler'
 import { escapeLatex, isStandalone, startsWithHeading } from './export'
@@ -32,7 +33,7 @@ export function buildFullSource(course: Course, docs: Doc[]): FullSource {
 
   const usesGraphics = docs.some((d) => /\\includegraphics/.test(d.content))
   const needsGraphicx = usesGraphics && !/graphicx/.test(pre)
-  const ownClass = /^[^%\n]*\\documentclass/m.test(pre)
+  const ownClass = hasDocumentClass(pre)
 
   if (ownClass) {
     segment('Preambolo', pre)
