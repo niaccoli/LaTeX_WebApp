@@ -26,6 +26,12 @@ interface EngineResult {
 }
 
 let enginePromise: Promise<SiglumCompiler> | null = null
+/**
+ * Il motore gestisce una sola compilazione alla volta: se ne parte un'altra mentre la prima è in corso,
+ * la seconda riceve il risultato della prima (es. il PDF del preambolo al posto di quello del capitolo).
+ * Tutte le compilazioni passano quindi da questa coda, una dopo l'altra.
+ */
+let queue: Promise<unknown> = Promise.resolve()
 let statusListener: ((note: string) => void) | null = null
 
 function getEngine(): Promise<SiglumCompiler> {
@@ -36,6 +42,9 @@ function getEngine(): Promise<SiglumCompiler> {
       const compiler = new SiglumCompiler({
         ...runtime,
         workerUrl,
+        // La cache dei PDF del motore usa un hash a 32 bit e può restituire il PDF di un altro sorgente:
+        // la si disattiva (il sito evita già da sé di ricompilare un sorgente identico)
+        enableDocCache: false,
         onProgress: (stage: string) => statusListener?.(progressLabel(stage)),
       })
       await compiler.init()
@@ -76,7 +85,9 @@ export async function compileLatex(
   onStatus?.('Compilazione…')
   // Con file aggiuntivi (le immagini) il motore non può riusare il preambolo già elaborato: li passa solo chi serve
   const options = Object.keys(files).length > 0 ? { engine: 'pdflatex', additionalFiles: files } : { engine: 'pdflatex' }
-  const result = (await engine.compile(source, options)) as EngineResult
+  const run = queue.then(() => engine.compile(source, options) as Promise<EngineResult>)
+  queue = run.catch(() => {})
+  const result = await run
   const log = result.log ?? ''
   const errors = parseErrors(log, result.success ? undefined : result.error)
   if (!result.success && errors.length === 0) errors.push({ line: null, message: result.error || 'Compilazione non riuscita.' })
