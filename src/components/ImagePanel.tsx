@@ -99,7 +99,6 @@ export function ImagePanel({ courseId, canEdit, author, onInsert, onChanged, onC
     <Modal title="Immagini del corso" onClose={onClose} wide>
       <p className="muted small">
         PNG o JPEG, ridimensionate da sole sotto 1 MB. Puoi anche incollarle (Cmd/Ctrl+V) o trascinarle direttamente nell’editor.
-        {!canEdit && ' Per aggiungerne serve il codice di modifica del corso.'}
       </p>
       {canEdit && (
         <div className="image-toolbar">

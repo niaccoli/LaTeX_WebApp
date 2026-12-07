@@ -23,8 +23,12 @@ function write(key: string, value: string | null) {
 export const getNickname = () => read('nickname')
 export const setNickname = (name: string) => write('nickname', name.trim().slice(0, 40))
 
-export const getEditCode = (courseId: string) => read(`editcode:${courseId}`)
-export const setEditCode = (courseId: string, code: string | null) => write(`editcode:${courseId}`, code)
+// Pulizia dei vecchi codici di modifica salvati nel browser (funzione rimossa)
+try {
+  for (const k of Object.keys(localStorage)) if (k.startsWith('editcode:')) localStorage.removeItem(k)
+} catch {
+  /* localStorage non disponibile */
+}
 
 export type Theme = 'light' | 'dark'
 export function getTheme(): Theme {

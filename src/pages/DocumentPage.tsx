@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { keymap } from '@codemirror/view'
 import { yCollab, yUndoManagerKeymap } from 'y-codemirror.next'
 import type { RealtimeChannel } from '@supabase/supabase-js'
-import { getChannelKey, getDocumentById, getDocumentBySlug, getPreamble, listImages, saveDocument, type Doc } from '../lib/api'
+import { getDocumentById, getDocumentBySlug, getPreamble, listImages, saveDocument, type Doc } from '../lib/api'
 import { buildSource, compileLatex, extractEnvironments, extractMacros, type LatexError } from '../lib/compiler'
 import { DocSession, userColor } from '../lib/collab'
 import { downloadPdf, downloadTex } from '../lib/export'
@@ -12,7 +12,6 @@ import { usePresence } from '../lib/presence'
 import { openChannel, supabase } from '../lib/supabase'
 import { useApp } from '../lib/app-context'
 import { useCourse, useEditAccess } from '../lib/hooks'
-import { AccessBadge } from '../components/AccessBadge'
 import { LatexEditor, type LatexEditorHandle } from '../components/LatexEditor'
 import { numberingOffset } from '../lib/numbering'
 import { PdfPreview } from '../components/PdfPreview'
@@ -328,10 +327,8 @@ export function DocumentPage() {
     void (async () => {
       const { doc: d, course: c, me: user } = latest.current
       if (!d || !c || d.id !== docId) return
-      const channelKey = c.is_locked ? await getChannelKey(c.id) : null
-      if (cancelled) return
       const text = contentFor.current === d.id ? content.current : d.content
-      const s = await DocSession.open(d.id, { content: text, ystate: d.ystate }, user, channelKey)
+      const s = await DocSession.open(d.id, { content: text, ystate: d.ystate }, user)
       if (cancelled) {
         s.destroy()
         return
@@ -519,10 +516,9 @@ export function DocumentPage() {
         </div>
       </div>
 
-      {(access.locked || doc.deleted_at) && (
+      {doc.deleted_at && (
         <div className="editor-notices">
-          <AccessBadge {...access} />
-          {doc.deleted_at && <div className="access">Questo documento è nel cestino del corso.</div>}
+          <div className="access">Questo documento è nel cestino del corso.</div>
         </div>
       )}
 

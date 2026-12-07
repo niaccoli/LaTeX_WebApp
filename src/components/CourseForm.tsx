@@ -12,8 +12,7 @@ function defaultYear() {
 interface Props {
   course?: Course
   onClose: () => void
-  /** `editCode` è valorizzato solo in creazione. */
-  onSubmit: (input: CourseInput, editCode: string) => Promise<void>
+  onSubmit: (input: CourseInput) => Promise<void>
 }
 
 export function CourseForm({ course, onClose, onSubmit }: Props) {
@@ -25,7 +24,6 @@ export function CourseForm({ course, onClose, onSubmit }: Props) {
     description: course?.description ?? '',
     layout: 'split',
   })
-  const [editCode, setEditCode] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -34,14 +32,10 @@ export function CourseForm({ course, onClose, onSubmit }: Props) {
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (busy) return
-    if (editCode && editCode.length < 6) {
-      setError('Il codice di modifica deve avere almeno 6 caratteri.')
-      return
-    }
     setBusy(true)
     setError(null)
     try {
-      await onSubmit(input, editCode)
+      await onSubmit(input)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Errore imprevisto.')
       setBusy(false)
@@ -91,15 +85,6 @@ export function CourseForm({ course, onClose, onSubmit }: Props) {
               </span>
             </label>
           </fieldset>
-        )}
-        {!course && (
-          <label>
-            <span>Codice di modifica (facoltativo)</span>
-            <input type="text" autoComplete="off" maxLength={100} value={editCode} onChange={(e) => setEditCode(e.target.value)} />
-            <small className="muted">
-              Se lo imposti, solo chi lo conosce può modificare il corso; gli altri possono leggere. Non si può recuperare: segnatelo.
-            </small>
-          </label>
         )}
         {error && <p className="form-error">{error}</p>}
         <div className="form-actions">

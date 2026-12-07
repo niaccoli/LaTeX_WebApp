@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { getCourseBySlug, verifyEditCode, type Course } from './api'
-import { getEditCode, setEditCode } from './local'
+import { getCourseBySlug, type Course } from './api'
 
 /**
  * Carica un corso dallo slug nell'URL. `course === null` a caricamento finito significa "non trovato".
@@ -43,35 +42,7 @@ export function useCourse(slug: string | undefined) {
   return { course, setCourse, loading: (loading || !fresh) && !error, error, reload }
 }
 
-/** Stato di modifica di un corso: libero, oppure bloccato da un codice salvato in questo browser. */
+/** Stato di modifica di un corso: ogni socio può modificare, tranne i corsi nel cestino. */
 export function useEditAccess(course: Course | null) {
-  const [code, setCode] = useState<string | null>(null)
-
-  useEffect(() => {
-    setCode(course ? getEditCode(course.id) : null)
-  }, [course?.id])
-
-  const canEdit = !!course && !course.deleted_at && (!course.is_locked || !!code)
-
-  /** Verifica il codice sul server e, se è giusto, lo ricorda. */
-  const unlock = useCallback(
-    async (candidate: string) => {
-      if (!course) return false
-      const ok = await verifyEditCode(course.id, candidate)
-      if (ok) {
-        setEditCode(course.id, candidate)
-        setCode(candidate)
-      }
-      return ok
-    },
-    [course],
-  )
-
-  const forget = useCallback(() => {
-    if (!course) return
-    setEditCode(course.id, null)
-    setCode(null)
-  }, [course])
-
-  return { canEdit, locked: !!course?.is_locked, hasCode: !!code, unlock, forget }
+  return { canEdit: !!course && !course.deleted_at }
 }

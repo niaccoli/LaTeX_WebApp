@@ -31,15 +31,13 @@ import { useCourse, useEditAccess } from '../lib/hooks'
 import { CourseForm } from '../components/CourseForm'
 import { ImportTexModal, type ImportMode } from '../components/ImportTexModal'
 import { PromptModal } from '../components/Modal'
-import { AccessBadge } from '../components/AccessBadge'
 
 export function CoursePage() {
   const { courseSlug } = useParams()
   const navigate = useNavigate()
   const { nickname, notify, notifyError } = useApp()
   const { course, setCourse, loading, error } = useCourse(courseSlug)
-  const access = useEditAccess(course)
-  const { canEdit } = access
+  const { canEdit } = useEditAccess(course)
 
   const [docs, setDocs] = useState<DocMeta[] | null>(null)
   const [editing, setEditing] = useState(false)
@@ -268,8 +266,6 @@ export function CoursePage() {
           </div>
         )}
       </div>
-
-      <AccessBadge {...access} />
 
       <section className="section">
         <div className="section-head">

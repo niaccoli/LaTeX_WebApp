@@ -13,7 +13,7 @@ Un posto unico dove gli studenti di un corso di laurea raccolgono appunti in LaT
 - **Immagini**: PNG e JPEG caricati dal pulsante «Immagini», incollati o trascinati nell'editor; si ridimensionano da sole sotto 1 MB, finiscono nello zip e nel PDF.
 - **Esportazione e importazione**: ogni documento in `.tex` e PDF, l'intero corso in `.zip` con un `main.tex` che fa `\input` dei singoli file; importazione di un `.tex` esistente, anche completo: il preambolo va nel preambolo del corso e il corpo si divide in un documento per capitolo o sezione (vedi «Preambolo e capitoli»).
 - **Ricerca**: corsi per nome o codice, e ricerca nel testo dei documenti di un corso.
-- **Protezione dal vandalismo**: limiti per IP su creazione ed eliminazione, tetto alla dimensione dei documenti, codice di modifica facoltativo per corso.
+- **Protezione dal vandalismo**: limiti per IP su creazione ed eliminazione, tetto alla dimensione dei documenti.
 
 ## Avvio in locale
 
@@ -72,11 +72,9 @@ Il frontend è un sito statico; il backend è Supabase.
 
 **Supabase invece di Node + SQLite.** SQLite richiede un server sempre acceso con disco persistente, che Vercel e Netlify non offrono gratis. Con Supabase il frontend resta statico e si hanno già pronti Postgres, la ricerca full-text e Realtime (presenza, messaggi tra browser, notifiche sulle modifiche).
 
-**Niente account, quindi tutte le scritture passano da funzioni.** Le tabelle sono leggibili da chiunque ma non scrivibili direttamente (Row Level Security). Ogni modifica passa da una funzione Postgres chiamata via RPC (`create_course`, `save_document`, `delete_document`…), che controlla il limite di operazioni per IP, le dimensioni e, per i corsi protetti, il codice di modifica. I limiti sono numeri in `supabase/schema.sql`: 20 corsi, 100 documenti, 40 immagini e 20 eliminazioni all'ora per IP, 1 MB per documento, 1 MB per immagine, 25 MB di immagini per corso.
+**Niente account, quindi tutte le scritture passano da funzioni.** Le tabelle sono leggibili da chiunque ma non scrivibili direttamente (Row Level Security). Ogni modifica passa da una funzione Postgres chiamata via RPC (`create_course`, `save_document`, `delete_document`…), che controlla il limite di operazioni per IP e le dimensioni. I limiti sono numeri in `supabase/schema.sql`: 20 corsi, 100 documenti, 40 immagini e 20 eliminazioni all'ora per IP, 1 MB per documento, 1 MB per immagine, 25 MB di immagini per corso.
 
-**Codice di modifica.** Si sceglie solo alla creazione del corso (altrimenti chiunque potrebbe bloccare un corso altrui). Viene salvato come hash; chi non lo ha può leggere. Chi lo inserisce lo ritrova salvato nel proprio browser.
-
-**Sincronizzazione.** Ogni documento aperto è un documento [Yjs](https://yjs.dev) (un CRDT: le modifiche contemporanee si fondono senza sovrascriversi). Gli aggiornamenti viaggiano tra i browser sui canali broadcast di Supabase Realtime; chi ha modifiche locali salva nel database, dopo una pausa nella scrittura, il testo insieme allo stato Yjs. Chi apre il documento parte da quello stato e si allinea con chi è già dentro. Nei corsi protetti il nome del canale contiene una chiave che il server dà solo a chi ha il codice: chi legge soltanto riceve il testo a ogni salvataggio, non tasto per tasto, e non può inviare modifiche.
+**Sincronizzazione.** Ogni documento aperto è un documento [Yjs](https://yjs.dev) (un CRDT: le modifiche contemporanee si fondono senza sovrascriversi). Gli aggiornamenti viaggiano tra i browser sui canali broadcast di Supabase Realtime; chi ha modifiche locali salva nel database, dopo una pausa nella scrittura, il testo insieme allo stato Yjs. Chi apre il documento parte da quello stato e si allinea con chi è già dentro.
 
 **Compilazione.** Il PDF è prodotto da pdfLaTeX (TeX Live 2026) compilato in WebAssembly, tramite [`@siglum/engine`](https://github.com/SiglumProject/siglum). Motore e pacchetti si scaricano dal servizio pubblico di Siglum alla prima compilazione e restano nella cache del browser. Ogni documento del sito è solo il corpo (`\section`, testo, formule): prima di compilare gli vengono messi intorno la classe `article`, il preambolo del corso e `\begin{document}`. Un `.tex` che contiene già `\documentclass` viene compilato così com'è.
 
@@ -114,7 +112,7 @@ supabase/
 
 - **Dipendenza da Siglum.** Se il servizio pubblico di Siglum non è raggiungibile, la prima compilazione su un browser nuovo non parte (chi ha già la cache continua a compilare). Motore e pacchetti si possono ospitare in proprio: vedi la guida «self-hosting» nel repository di Siglum.
 - **Piano gratuito di Supabase.** Un progetto senza attività per circa una settimana viene messo in pausa e va riattivato dal pannello di Supabase. Il database gratuito ha 500 MB, condivisi tra testi, cronologia (potata in automatico) e immagini (tetto di 250 MB in tutto).
-- **Senza account non c'è identità.** Il nickname è solo un'etichetta: chiunque può sceglierne uno qualsiasi. I limiti per IP frenano il vandalismo ma non lo impediscono; per i corsi a cui si tiene c'è il codice di modifica, e in ogni caso cestino e cronologia permettono di tornare indietro.
+- **Senza account non c'è identità.** Il nickname è solo un'etichetta: chiunque può sceglierne uno qualsiasi. I limiti per IP frenano il vandalismo ma non lo impediscono; in ogni caso cestino e cronologia permettono di tornare indietro.
 - **Una compilazione alla volta mostra un errore alla volta.** pdfLaTeX si ferma al primo errore: corretto quello, al salvataggio successivo compare l'eventuale prossimo.
 
 ## Accesso riservato (account)
@@ -122,6 +120,7 @@ supabase/
 Il sito si apre solo dopo il login con email e password. Cosa lo rende sicuro non è la pagina di accesso, ma il database:
 
 - `supabase/members_only.sql` (già applicato al progetto) toglie la lettura pubblica e consente lettura e scrittura solo agli account la cui email è nella tabella `private.allowed_emails`. Il controllo è la funzione `public.is_member()`.
+- `supabase/remove_edit_codes.sql` (già applicato al progetto, da eseguire dopo `members_only.sql`) toglie i codici di modifica per corso: ogni account autorizzato può modificare tutti i corsi.
 - Per aggiungere una persona: in Supabase → Authentication → Users → **Add user → Create new user** (email + password, con *Auto Confirm User*), poi in SQL Editor:
   `insert into private.allowed_emails (email) values ('nome@esempio.it');`
 - Per toglierla: `delete from private.allowed_emails where email = 'nome@esempio.it';` (e, se vuoi, elimina l'utente da Authentication).

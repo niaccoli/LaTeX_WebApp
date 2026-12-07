@@ -89,10 +89,9 @@ export class DocSession {
     window.addEventListener('pagehide', this.sayGoodbye)
   }
 
-  /** `channelKey` è la chiave segreta del canale per i corsi protetti da codice. */
-  static async open(docId: string, initial: { content: string; ystate: string | null }, user: CollabUser, channelKey: string | null): Promise<DocSession> {
+  static async open(docId: string, initial: { content: string; ystate: string | null }, user: CollabUser): Promise<DocSession> {
     const session = new DocSession(docId, initial, user)
-    const channel = await openChannel(`doc:${docId}${channelKey ? `:${channelKey}` : ''}`, { config: { broadcast: { self: false } } })
+    const channel = await openChannel(`doc:${docId}`, { config: { broadcast: { self: false } } })
     session.channel = channel
     channel
       .on('broadcast', { event: 'u' }, ({ payload }) => session.receiveUpdate(payload.d))

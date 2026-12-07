@@ -43,7 +43,6 @@ export function TrashPage() {
               <span className="muted small">
                 {c.academic_year}
                 {c.deleted_at && ` · eliminato il ${formatDate(c.deleted_at)}`}
-                {c.is_locked && ' · protetto da codice'}
               </span>
             </div>
             <button className="btn" onClick={() => restore(c)}>

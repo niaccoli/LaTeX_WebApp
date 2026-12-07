@@ -1,5 +1,4 @@
 import { supabase } from './supabase'
-import { getEditCode } from './local'
 
 export interface Course {
   id: string
@@ -9,7 +8,6 @@ export interface Course {
   academic_year: string
   teacher: string | null
   description: string
-  is_locked: boolean
   created_at: string
   updated_at: string
   deleted_at: string | null
@@ -42,7 +40,7 @@ export interface CourseInput {
   layout?: 'split' | 'single'
 }
 
-/** Errore con un codice leggibile: RATE_LIMIT, EDIT_CODE, VALIDATION, TOO_LARGE, NOT_FOUND. */
+/** Errore con un codice leggibile: RATE_LIMIT, AUTH, VALIDATION, TOO_LARGE, NOT_FOUND. */
 export class ApiError extends Error {
   code?: string
   constructor(message: string, code?: string) {
@@ -59,10 +57,10 @@ function fail(error: { message: string; hint?: string | null }): never {
   )
 }
 
-/** Chiama una funzione del database. Se è indicato un corso, allega il codice di modifica salvato. */
-async function rpc<T>(fn: string, args: Record<string, unknown>, courseId?: string): Promise<T> {
-  const full = courseId ? { ...args, p_edit_code: getEditCode(courseId) } : args
-  const { data, error } = await supabase.rpc(fn, full)
+/** Chiama una funzione del database. */
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+async function rpc<T>(fn: string, args: Record<string, unknown>, _courseId?: string): Promise<T> {
+  const { data, error } = await supabase.rpc(fn, args)
   if (error) fail(error)
   return data as T
 }
@@ -93,14 +91,13 @@ export async function getCourseBySlug(slug: string): Promise<Course | null> {
   return (c.data as Course) ?? null
 }
 
-export function createCourse(input: CourseInput, editCode: string) {
+export function createCourse(input: CourseInput) {
   return rpc<Course>('create_course', {
     p_name: input.name,
     p_academic_year: input.academic_year,
     p_code: input.code,
     p_teacher: input.teacher,
     p_description: input.description,
-    p_edit_code: editCode || null,
     p_layout: input.layout ?? 'split',
   })
 }
@@ -122,10 +119,6 @@ export function updateCourse(id: string, input: CourseInput) {
 
 export const deleteCourse = (id: string) => rpc<void>('delete_course', { p_id: id }, id)
 export const restoreCourse = (id: string) => rpc<void>('restore_course', { p_id: id }, id)
-
-export function verifyEditCode(courseId: string, code: string) {
-  return rpc<boolean>('verify_edit_code', { p_id: courseId, p_edit_code: code })
-}
 
 // ---------- Documenti ----------
 
@@ -158,11 +151,6 @@ export async function getDocumentById(id: string): Promise<Doc | null> {
   const { data, error } = await supabase.from('documents').select(DOC_FULL).eq('id', id).maybeSingle()
   if (error) fail(error)
   return (data as Doc) ?? null
-}
-
-/** Chiave del canale di modifica in tempo reale: non nulla solo per i corsi protetti da codice. */
-export function getChannelKey(courseId: string) {
-  return rpc<string | null>('get_channel_key', { p_id: courseId }, courseId)
 }
 
 /** Sorgente del preambolo condiviso del corso (stringa vuota se manca). */
